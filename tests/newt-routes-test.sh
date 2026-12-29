@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./newt-supervisor.sh
+declare -A running=() pids=()
+clear_newt_regions
+NEWT_ID=main
+NEWT_SECRET=primary
+PANGOLIN_ENDPOINT=https://pl.example.org
+file=$(mktemp)
+trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; wait || true; rm -f "$file"' EXIT
+newt_supervise() {
+  [[ "$NEWT_ID" == "${1,,}-id" && "$NEWT_SECRET" == *-secret && "$PORT" == 0 ]]
+  [[ ! -v DOCKER_SOCKET && ! -v UPDOWN_SCRIPT ]]
+  trap 'exit 0' TERM
+  while true; do sleep 0.05; done
+}
+snapshot() { printf '%s\n' ANDLINE-1 "$@" END > "$file"; }
+ru2='ru2 https://ru2.example.org ru2-id ru2-secret'
+fi='fi https://fi.example.org fi-id fi-secret'
+snapshot "$ru2"
+newt_reconcile "$file"
+original=${pids[RU2]}
+sleep 0.1
+snapshot "$fi" "$ru2"
+newt_reconcile "$file"
+second=${pids[FI]}
+sleep 0.1
+[[ "$original" == "${pids[RU2]}" ]]
+for bad in "$fi" 'ru2 https://elsewhere.test other primary' 'de http://invalid foo bar' 'zz https://z.test foo fi-secret'; do
+  snapshot "$fi" "$bad"
+  if newt_reconcile "$file"; then exit 1; fi
+  kill -0 "$original" "$second"
+done
+printf 'ANDLINE-1\n' > "$file"
+if newt_reconcile "$file"; then exit 1; fi
+snapshot "$fi"
+newt_reconcile "$file"
+kill -0 "$second"
+! kill -0 "$original" 2>/dev/null
+snapshot
+newt_reconcile "$file"
+[[ ${#running[@]} == 0 ]]
+echo 'OK: independent start, unchanged neighbours, invalid snapshot, removal'

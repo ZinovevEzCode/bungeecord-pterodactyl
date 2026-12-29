@@ -1,11 +1,18 @@
 #!/bin/bash
 # Newt supervisors are independent of each other and of the Java process.
 newt_supervise() {
-  local region="$1"
+  local region="$1" child=''
+  trap 'if [[ -n "$child" ]]; then kill "$child" 2>/dev/null || true; wait "$child" || true; fi; exit 0' TERM INT
   while true; do
-    /usr/local/bin/newt || true
+    /usr/local/bin/newt &
+    child=$!
+    wait "$child" || true
+    child=''
     printf '[newt:%s] exited, restarting in 5s\n' "$region"
-    sleep 5
+    sleep 5 &
+    child=$!
+    wait "$child" || true
+    child=''
   done
 }
 
@@ -29,7 +36,7 @@ start_newt_primary() {
 start_newt_region() {
   local region="$1"
   local endpoint_key="PANGOLIN_ENDPOINT_${region}" id_key="NEWT_ID_${region}" secret_key="NEWT_SECRET_${region}"
-  local endpoint="${!endpoint_key:-}" id="${!id_key:-}" secret="${!secret_key:-}"
+  local endpoint="${2:-${!endpoint_key:-}}" id="${3:-${!id_key:-}}" secret="${4:-${!secret_key:-}}"
 
   if [[ -z "$endpoint" && -z "$id" && -z "$secret" ]]; then
     echo "[newt:$region] disabled"
@@ -47,7 +54,7 @@ start_newt_region() {
 
   # Fail closed for the new slot only. Never send a copied PL/RU secret
   # to the new endpoint, even if it has a different hostname.
-  if [[ "$region" == RU2 ]]; then
+  if [[ "$region" == RU2 && "${from_file:-}" != 1 ]]; then
     if [[ "$id" == "${NEWT_ID:-}" || "$secret" == "${NEWT_SECRET:-}" ||
           "$id" == "${NEWT_ID_RU:-}" || "$secret" == "${NEWT_SECRET_RU:-}" ]]; then
       echo '[newt:RU2] reused primary or RU credentials; tunnel skipped'
@@ -74,7 +81,7 @@ start_newt_region() {
     export NEWT_METRICS_PROMETHEUS_ENABLED=false NEWT_METRICS_OTLP_ENABLED=false NEWT_PPROF_ENABLED=false
     unset NEWT_PROVISIONING_KEY NEWT_NAME BLUEPRINT_FILE PROVISIONING_BLUEPRINT_FILE
     unset UPDOWN_SCRIPT DOCKER_SOCKET AD_KEY
-    if [[ "$region" == RU2 ]]; then
+    if [[ "$region" != RU || "${from_file:-}" == 1 ]]; then
       unset TLS_CLIENT_CERT TLS_CLIENT_KEY TLS_CLIENT_CERT_PKCS12 AD_PRINCIPALS_FILE AD_CA_CERT_PATH
     fi
     echo "[newt:$region] starting independent tunnel"
@@ -87,4 +94,66 @@ start_newt_tunnels() {
   start_newt_region RU
   start_newt_region RU2
   clear_newt_regions
+}
+
+# Strict, complete snapshots. A missing file, partial upload or invalid row is
+# never a request to stop a tunnel. Never evaluate file contents as shell code.
+newt_reconcile() {
+  local file="$1" code endpoint id secret extra line from_file=1
+  local -A wanted=()
+  local -a lines=() ids=("${NEWT_ID:-}" "${NEWT_ID_RU:-}" "${NEWT_ID_RU2:-}")
+  local -a secrets=("${NEWT_SECRET:-}" "${NEWT_SECRET_RU:-}" "${NEWT_SECRET_RU2:-}")
+  [[ -f "$file" && ! -L "$file" && -O "$file" ]] || return 1
+  [[ "$(stat -c %s "$file")" -le 16384 && "$(stat -c %a "$file")" == 600 ]] || return 1
+  mapfile -t lines < "$file" || return 1
+  (( ${#lines[@]} >= 2 && ${#lines[@]} <= 8 )) || return 1
+  [[ ${lines[0]} == ANDLINE-1 && ${lines[-1]} == END ]] || return 1
+  for line in "${lines[@]:1:${#lines[@]}-2}"; do
+    read -r code endpoint id secret extra <<< "$line"
+    [[ "$code" =~ ^[a-z][a-z][2-9]?$ && "$code" != mc && -z "$extra" ]] || return 1
+    code="${code^^}"
+    [[ -z "${wanted[$code]:-}" && "$endpoint" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]{1,5})?/?$ ]] || return 1
+    [[ "$id" =~ ^[[:graph:]]{1,512}$ && "$secret" =~ ^[[:graph:]]{1,512}$ ]] || return 1
+    case "$code" in
+      PL) [[ -z "${NEWT_ID:-}${NEWT_SECRET:-}" ]] || return 1 ;;
+      RU) [[ -z "${NEWT_ID_RU:-}${NEWT_SECRET_RU:-}" ]] || return 1 ;;
+      RU2) [[ -z "${NEWT_ID_RU2:-}${NEWT_SECRET_RU2:-}" ]] || return 1 ;;
+    esac
+    local prev
+    for prev in "${ids[@]}"; do [[ "$prev" != "$id" ]] || return 1; done
+    for prev in "${secrets[@]}"; do [[ "$prev" != "$secret" ]] || return 1; done
+    ids+=("$id")
+    secrets+=("$secret")
+    wanted[$code]="$endpoint $id $secret"
+  done
+  for code in "${!running[@]}"; do
+    if [[ "${running[$code]}" != "${wanted[$code]:-}" ]] || ! kill -0 "${pids[$code]}" 2>/dev/null; then
+      kill "${pids[$code]}" 2>/dev/null || true
+      wait "${pids[$code]}" 2>/dev/null || true
+      unset "running[$code]" "pids[$code]"
+      echo "[newt:$code] stopped"
+    fi
+  done
+  for code in "${!wanted[@]}"; do
+    [[ -z "${running[$code]:-}" ]] || continue
+    read -r endpoint id secret <<< "${wanted[$code]}"
+    start_newt_region "$code" "$endpoint" "$id" "$secret"
+    pids[$code]=$!
+    running[$code]="${wanted[$code]}"
+  done
+}
+
+watch_newt_routes() {
+  local file="$1" invalid=0
+  local -A running=() pids=()
+  trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; wait || true; exit 0' TERM INT
+  while true; do
+    if newt_reconcile "$file"; then
+      invalid=0
+    elif [[ -e "$file" && $invalid == 0 ]]; then
+      echo '[newt] invalid routes snapshot or permissions (expected 0600); retaining previous routes'
+      invalid=1
+    fi
+    sleep 5
+  done
 }

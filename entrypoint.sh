@@ -49,6 +49,7 @@ ensure_server_jar
 printf "\033[1m\033[33mcontainer@pterodactyl~ \033[0mjava -version\n"
 java -version
 
+watch_newt_routes /home/container/newt-routes.conf &
 start_newt_tunnels
 
 PARSED="$(echo "${STARTUP}" | sed -e 's/{{/${/g' -e 's/}}/}/g' | eval echo "$(cat -)")"
