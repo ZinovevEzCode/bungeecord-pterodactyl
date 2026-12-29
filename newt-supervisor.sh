@@ -9,6 +9,13 @@ newt_supervise() {
   done
 }
 
+# Only the launcher needs the suffixed variables. Each Newt process uses
+# the unqualified names for its own Site, including on every reconnect.
+clear_newt_regions() {
+  unset PANGOLIN_ENDPOINT_RU NEWT_ID_RU NEWT_SECRET_RU
+  unset PANGOLIN_ENDPOINT_RU2 NEWT_ID_RU2 NEWT_SECRET_RU2
+}
+
 start_newt_primary() {
   if [[ -z "${NEWT_ID:-}" || -z "${NEWT_SECRET:-}" || -z "${PANGOLIN_ENDPOINT:-}" ]]; then
     echo '[newt:primary] skipped (set NEWT_ID, NEWT_SECRET, PANGOLIN_ENDPOINT)'
@@ -16,46 +23,68 @@ start_newt_primary() {
   fi
   # Preserve the existing endpoint, credentials and Newt config resolution.
   echo '[newt:primary] starting existing tunnel'
-  (newt_supervise primary) &
+  (clear_newt_regions; newt_supervise primary) &
 }
 
-start_newt_ru() {
-  local endpoint="${PANGOLIN_ENDPOINT_RU:-}"
-  local id="${NEWT_ID_RU:-}"
-  local secret="${NEWT_SECRET_RU:-}"
+start_newt_region() {
+  local region="$1"
+  local endpoint_key="PANGOLIN_ENDPOINT_${region}" id_key="NEWT_ID_${region}" secret_key="NEWT_SECRET_${region}"
+  local endpoint="${!endpoint_key:-}" id="${!id_key:-}" secret="${!secret_key:-}"
 
   if [[ -z "$endpoint" && -z "$id" && -z "$secret" ]]; then
-    echo '[newt:RU] disabled'
+    echo "[newt:$region] disabled"
     return
   fi
   if [[ -z "$endpoint" || -z "$id" || -z "$secret" ]]; then
-    echo '[newt:RU] incomplete credentials; tunnel skipped'
+    echo "[newt:$region] incomplete credentials; tunnel skipped"
     return
   fi
   local primary_endpoint="${PANGOLIN_ENDPOINT:-}"
   if [[ "${endpoint%/}" == "${primary_endpoint%/}" && "$id" == "${NEWT_ID:-}" ]]; then
-    echo '[newt:RU] duplicate primary site; tunnel skipped'
+    echo "[newt:$region] duplicate primary site; tunnel skipped"
     return
   fi
 
+  # Fail closed for the new slot only. Never send a copied PL/RU secret
+  # to the new endpoint, even if it has a different hostname.
+  if [[ "$region" == RU2 ]]; then
+    if [[ "$id" == "${NEWT_ID:-}" || "$secret" == "${NEWT_SECRET:-}" ||
+          "$id" == "${NEWT_ID_RU:-}" || "$secret" == "${NEWT_SECRET_RU:-}" ]]; then
+      echo '[newt:RU2] reused primary or RU credentials; tunnel skipped'
+      return
+    fi
+    if [[ ! "$endpoint" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]{1,5})?/?$ ||
+          "$id" == *[[:space:]]* || "$secret" == *[[:space:]]* ]]; then
+      echo '[newt:RU2] invalid HTTPS endpoint or credentials; tunnel skipped'
+      return
+    fi
+  fi
+
   (
-    # Newt 1.16 resolves CONFIG_FILE before defaults; RU must never read
-    # or overwrite the legacy primary config or share a health file.
+    clear_newt_regions
     umask 077
-    state_dir="$(mktemp -d /tmp/andline-newt-ru.XXXXXXXX)" || {
-      echo '[newt:RU] failed to create private state directory'
+    state_dir="$(mktemp -d "/tmp/andline-newt-${region,,}.XXXXXXXX")" || {
+      echo "[newt:$region] failed to create private state directory"
       exit 1
     }
     trap 'rm -rf -- "$state_dir"' EXIT
     export PANGOLIN_ENDPOINT="$endpoint" NEWT_ID="$id" NEWT_SECRET="$secret"
     export CONFIG_FILE="$state_dir/config.json" HEALTH_FILE="$state_dir/healthy"
-    # Separate operating-system UDP sockets; no native interface or
-    # Prometheus listener competing with the existing primary instance.
     export PORT=0 USE_NATIVE_INTERFACE=false USE_NATIVE_MAIN_INTERFACE=false
-    export NEWT_METRICS_PROMETHEUS_ENABLED=false NEWT_METRICS_OTLP_ENABLED=false
+    export NEWT_METRICS_PROMETHEUS_ENABLED=false NEWT_METRICS_OTLP_ENABLED=false NEWT_PPROF_ENABLED=false
     unset NEWT_PROVISIONING_KEY NEWT_NAME BLUEPRINT_FILE PROVISIONING_BLUEPRINT_FILE
     unset UPDOWN_SCRIPT DOCKER_SOCKET AD_KEY
-    echo '[newt:RU] starting independent tunnel'
-    newt_supervise RU
+    if [[ "$region" == RU2 ]]; then
+      unset TLS_CLIENT_CERT TLS_CLIENT_KEY TLS_CLIENT_CERT_PKCS12 AD_PRINCIPALS_FILE AD_CA_CERT_PATH
+    fi
+    echo "[newt:$region] starting independent tunnel"
+    newt_supervise "$region"
   ) &
+}
+
+start_newt_tunnels() {
+  start_newt_primary
+  start_newt_region RU
+  start_newt_region RU2
+  clear_newt_regions
 }

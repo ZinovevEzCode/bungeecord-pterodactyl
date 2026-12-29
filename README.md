@@ -94,6 +94,47 @@ Authentication remains the responsibility of Bungee and tiAuth.
    checking the tunnel and authentication. To disable RU, clear its three
    variables and restart. Keep the host-level Newt for future Direct servers.
  
+## Optional third tunnel (RU2)
+
+The image starts one Newt process per configured Site. The container launcher
+passes each process its own credentials and restarts it independently after
+five seconds if it exits. PL does not forward credentials or carry RU2 traffic.
+The Dockerfile already copies the launcher and supervisor. Use a newly built
+image even though the image name and pinned Newt version are unchanged.
+
+1. In the RU2 Pangolin dashboard create a dedicated **Newt Site** for Bungee.
+   Do not reuse the PL, RU, website or launcher Site. Copy the Newt ID from
+   the connection instructions, not the numeric Site number.
+2. Back up the current egg, startup values and image digest. Add these three
+   variables to the existing egg with blank defaults, both user permissions
+   off, and the rules below. The repository egg already includes them.
+
+| Admin variable | Value | Rules |
+|---|---|---|
+| `PANGOLIN_ENDPOINT_RU2` | HTTPS panel URL, e.g. `https://panel-ru2.example.com` without `/v1` | `nullable|string|max:255` |
+| `NEWT_ID_RU2` | RU2 Newt ID | `nullable|string|max:128` |
+| `NEWT_SECRET_RU2` | RU2 Newt secret | `nullable|string|max:256` |
+
+3. Fill these values on the Bungee server. Keep the existing PL and RU values,
+   startup command and volume. Never put secrets in the startup command.
+4. After the build succeeds, pull the new image on Wings and restart **once**
+   in a maintenance window. Restarting the container disconnects all proxy
+   players temporarily, including PL and RU. Do not reinstall the server.
+5. Check the console for `[newt:RU2] starting independent tunnel`, then confirm
+   all three Sites are **online** in their own panels. A start message alone
+   is not a successful handshake.
+6. On RU2 only, configure the required public TCP resources, Gerbil port
+   mappings and Traefik entrypoints. Use the actual Bungee listener and its
+   PROXY protocol settings as the target. Validate status and real logins
+   before publishing DNS. This image does not change ANDLINE region lists,
+   DNS, web/launcher connectors or voice routing.
+
+All three fields empty disables RU2. Incomplete values, non-HTTPS URLs or
+reused PL/RU credentials skip RU2. To roll back, clear the RU2 fields,
+restore the saved image digest if needed, and restart during maintenance.
+
+Run `bash tests/newt-supervisor-test.sh` for offline launch and isolation checks.
+
 ## Updating BungeeCord
 
 - **Reinstall** the server in Pterodactyl (Startup → Reinstall) to pull a newer Jenkins build into the volume.

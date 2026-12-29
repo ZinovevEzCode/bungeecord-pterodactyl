@@ -7,7 +7,7 @@
   "exported_at": "2026-08-26T00:00:00+00:00",
   "name": "BungeeCord + Pangolin Newt",
   "author": "ZinovevEzCode@users.noreply.github.com",
-  "description": "BungeeCord on Java 21 with Pangolin Newt in the same container. The runtime image ships a validated BungeeCord.jar and restores it if the volume copy is missing or corrupt. Set PANGOLIN_ENDPOINT, NEWT_ID and NEWT_SECRET to expose the proxy through Pangolin. Optional independent RU tunnel: PANGOLIN_ENDPOINT_RU, NEWT_ID_RU and NEWT_SECRET_RU. Existing variables are unchanged.",
+  "description": "BungeeCord on Java 21 with Pangolin Newt in the same container. The runtime image ships a validated BungeeCord.jar and restores it if the volume copy is missing or corrupt. Set PANGOLIN_ENDPOINT, NEWT_ID and NEWT_SECRET to expose the proxy through Pangolin. Optional independent RU tunnel: PANGOLIN_ENDPOINT_RU, NEWT_ID_RU and NEWT_SECRET_RU. For a third independent Site, use PANGOLIN_ENDPOINT_RU2, NEWT_ID_RU2 and NEWT_SECRET_RU2. Leave all three blank to disable RU2.",
   "features": [
     "java_version",
     "pid_limit"
@@ -105,6 +105,36 @@
       "name": "Newt secret RU",
       "description": "Optional Russian Pangolin site; leave all RU variables empty to disable. Use credentials separate from the primary site.",
       "env_variable": "NEWT_SECRET_RU",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": "nullable|string|max:256",
+      "field_type": "text"
+    },
+    {
+      "name": "Pangolin endpoint RU2",
+      "description": "Optional third tunnel. HTTPS base URL of the RU2 Pangolin panel, without /v1. Leave all three RU2 fields empty to disable it.",
+      "env_variable": "PANGOLIN_ENDPOINT_RU2",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": "nullable|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Newt ID RU2",
+      "description": "Dedicated RU2 Newt ID from the RU2 Site setup, not the numeric Site number.",
+      "env_variable": "NEWT_ID_RU2",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": "nullable|string|max:128",
+      "field_type": "text"
+    },
+    {
+      "name": "Newt secret RU2",
+      "description": "Dedicated RU2 Site secret. Never reuse PL or RU credentials.",
+      "env_variable": "NEWT_SECRET_RU2",
       "default_value": "",
       "user_viewable": false,
       "user_editable": false,
