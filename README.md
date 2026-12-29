@@ -61,6 +61,39 @@ Newt is a userspace WireGuard client. It does not need `CAP_NET_ADMIN`, so it ru
 
 Newt restarts automatically if it crashes. The Java process remains PID 1 so Pterodactyl stop/console keep working.
 
+## Optional second tunnel (RU)
+ 
+The original three variables stay unchanged (primary/PL). Add the following
+admin-only egg variables to the **existing** server, with empty defaults:
+ 
+| Variable | Value |
+|---|---|
+| `PANGOLIN_ENDPOINT_RU` | Endpoint from the Russian Pangolin |
+| `NEWT_ID_RU` | ID of a new, dedicated RU Bungee Site |
+| `NEWT_SECRET_RU` | Secret from that Site |
+ 
+Do not reuse the primary Site credentials. Empty or incomplete RU settings
+skip RU without affecting Java or the primary supervisor. RU has separate
+temporary configuration and health files and a separate reconnect loop.
+Both Pangolin Sites can target `127.0.0.1:<Bungee allocation port>`.
+The public port may differ from the target port (e.g. 21111 -> 25565).
+Authentication remains the responsibility of Bungee and tiAuth.
+ 
+### Existing server migration
+ 
+1. Back up the current egg, startup settings and image digest. Do not copy
+   secrets into a public issue or console.
+2. Update the existing egg's variables (or add the three RU variables manually);
+   do not reinstall or replace the server volume. Keep its three legacy values.
+3. Create and configure the RU Site on the Russian Pangolin, then set the three
+   RU values on the existing server. Leave the existing PL Site/resources alone.
+4. After the new image builds successfully, restart the proxy in a maintenance
+   window to load it. One Bungee restart disconnects players; existing sessions
+   and files are not changed by this migration.
+5. Check both Site statuses and real Minecraft logins. Publish RU DNS only after
+   checking the tunnel and authentication. To disable RU, clear its three
+   variables and restart. Keep the host-level Newt for future Direct servers.
+ 
 ## Updating BungeeCord
 
 - **Reinstall** the server in Pterodactyl (Startup → Reinstall) to pull a newer Jenkins build into the volume.

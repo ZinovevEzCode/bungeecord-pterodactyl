@@ -57,6 +57,7 @@ RUN set -eu \
     && chmod 0644 /opt/bungee/BungeeCord.jar
 
 COPY --chmod=0755 entrypoint.sh /entrypoint.sh
+COPY --chmod=0644 newt-supervisor.sh /usr/local/bin/newt-supervisor.sh
 
 USER container
 WORKDIR /home/container

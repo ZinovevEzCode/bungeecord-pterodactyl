@@ -42,28 +42,15 @@ ensure_server_jar() {
   cp -f "$baked" "$dest"
 }
 
-start_newt() {
-  if [[ -z "${NEWT_ID:-}" || -z "${NEWT_SECRET:-}" || -z "${PANGOLIN_ENDPOINT:-}" ]]; then
-    printf "\033[1m\033[33mcontainer@pterodactyl~ \033[0mnewt skipped (set NEWT_ID, NEWT_SECRET, PANGOLIN_ENDPOINT)\n"
-    return
-  fi
-
-  printf "\033[1m\033[33mcontainer@pterodactyl~ \033[0mnewt connecting to %s\n" "${PANGOLIN_ENDPOINT}"
-  (
-    while true; do
-      /usr/local/bin/newt || true
-      echo "[newt] exited, restarting in 5s"
-      sleep 5
-    done
-  ) &
-}
+source /usr/local/bin/newt-supervisor.sh
 
 ensure_server_jar
 
 printf "\033[1m\033[33mcontainer@pterodactyl~ \033[0mjava -version\n"
 java -version
 
-start_newt
+start_newt_primary
+start_newt_ru
 
 PARSED="$(echo "${STARTUP}" | sed -e 's/{{/${/g' -e 's/}}/}/g' | eval echo "$(cat -)")"
 printf "\033[1m\033[33mcontainer@pterodactyl~ \033[0m%s\n" "$PARSED"
