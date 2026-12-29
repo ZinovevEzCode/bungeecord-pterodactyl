@@ -94,7 +94,19 @@ Authentication remains the responsibility of Bungee and tiAuth.
    checking the tunnel and authentication. To disable RU, clear its three
    variables and restart. Keep the host-level Newt for future Direct servers.
  
-## Optional third tunnel (RU2)
+## Управление игровыми Newt в ANDLINE
+
+Обновите образ Bungee и установите AndlineBridge 5.2.22 или новее. Для загрузки обновлений один раз перезапустите контейнер. Оставьте PL и RU как есть. Для автоматического RU2 три переменные Egg с суффиксом `_RU2` должны быть пустыми. Настроенный вручную туннель Bridge не перезаписывает. Новый Egg импортировать не требуется.
+
+1. Обновите сайт, Node Gateway и админку. Проверьте запуск планировщика Laravel, подключение Bridge и права ключа Pangolin на создание Site и ресурсов. Откройте на региональном сервере нужные порты TCP для Java (25565) и GML (21111).
+2. В «Сайт» добавьте регион и разрешите управление Pangolin. Адрес панели берётся из настроек Newt сайта. Для узла без заданного адреса используется `https://<код>-pangolin.andline.pro`.
+3. Во вкладке «Входы» откройте «Настроить регионы» и нажмите «Подключить RU2» у нужного входа Bungee. Подтвердите действие. Второй вход подключайте отдельно. Он использует тот же игровой Site. Ручная настройка для общих VDS остаётся доступной до создания игрового Site.
+4. После подтверждения от Bridge и Pangolin сайт проверит Target на локальном порту Bungee, включит нужный режим PROXY и проверит Minecraft. DNS и SRV публикуются после успешной проверки.
+5. Нажмите «Скрыть» у одного входа или удалите маршрут целиком через «Сайт». После снятия обоих входов и выхода последнего игрока Bridge удалит только свою строку. Наблюдатель подтвердит остановку туннеля. Site, TCP и записи DNS сохраняются для повторного подключения.
+
+Файл `newt-routes.conf` содержит секреты. Не публикуйте его, ограничьте доступ к файлам прокси и резервным копиям. Подтверждение применения хранится в приватном временном каталоге контейнера. Если образ или Bridge устарели, автоматическая настройка остановится до создания Site.
+
+## Optional manual third tunnel (RU2)
 
 The image starts one Newt process per configured Site. The container launcher
 passes each process its own credentials and restarts it independently after

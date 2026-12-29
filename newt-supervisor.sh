@@ -144,12 +144,25 @@ newt_reconcile() {
 }
 
 watch_newt_routes() {
-  local file="$1" invalid=0
+  local file="$1" invalid=0 before after
   local -A running=() pids=()
   trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done; wait || true; exit 0' TERM INT
   while true; do
+    # Acknowledge only a stable, validated snapshot after child reconciliation.
+    before=''
+    if [[ -n "${ANDLINE_NEWT_STATE:-}" && -f "$file" && ! -L "$file" && -O "$file" &&
+          "$(stat -c %s "$file")" -le 16384 ]]; then
+      before=$(sha256sum 2>/dev/null < "$file") || before=''
+    fi
     if newt_reconcile "$file"; then
       invalid=0
+      if [[ -n "${ANDLINE_NEWT_STATE:-}" && -n "$before" ]]; then
+        after=$(sha256sum 2>/dev/null < "$file") || after=''
+        if [[ "$before" == "$after" ]]; then
+          printf '%s\n' "${after%% *}" > "$ANDLINE_NEWT_STATE/next" &&
+            mv -f "$ANDLINE_NEWT_STATE/next" "$ANDLINE_NEWT_STATE/applied" || true
+        fi
+      fi
     elif [[ -e "$file" && $invalid == 0 ]]; then
       echo '[newt] invalid routes snapshot or permissions (expected 0600); retaining previous routes'
       invalid=1

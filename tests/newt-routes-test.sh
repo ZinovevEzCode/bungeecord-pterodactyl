@@ -42,3 +42,11 @@ snapshot
 newt_reconcile "$file"
 [[ ${#running[@]} == 0 ]]
 echo 'OK: independent start, unchanged neighbours, invalid snapshot, removal'
+
+export ANDLINE_NEWT_STATE="$(mktemp -d)"
+watch_newt_routes "$file" &
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null || true; wait || true; rm -f "$file"; rm -rf "$ANDLINE_NEWT_STATE"' EXIT
+for i in {1..100}; do [[ -s "$ANDLINE_NEWT_STATE/applied" ]] && break; sleep 0.05; done
+[[ "$(cat "$ANDLINE_NEWT_STATE/applied")" == "$(sha256sum < "$file" | cut -d" " -f1)" ]]
+echo 'OK: applied snapshot acknowledged'
