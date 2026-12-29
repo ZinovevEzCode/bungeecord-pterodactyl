@@ -7,7 +7,7 @@
   "exported_at": "2026-08-26T00:00:00+00:00",
   "name": "BungeeCord + Pangolin Newt",
   "author": "ZinovevEzCode@users.noreply.github.com",
-  "description": "BungeeCord on Java 21 with Pangolin Newt in the same container. The runtime image ships a validated BungeeCord.jar and restores it if the volume copy is missing or corrupt. Set PANGOLIN_ENDPOINT, NEWT_ID and NEWT_SECRET to expose the proxy through Pangolin.",
+  "description": "BungeeCord on Java 21 with Pangolin Newt in the same container. The runtime image ships a validated BungeeCord.jar and restores it if the volume copy is missing or corrupt. Set PANGOLIN_ENDPOINT, NEWT_ID and NEWT_SECRET to expose the proxy through Pangolin. Optional independent RU tunnel: PANGOLIN_ENDPOINT_RU, NEWT_ID_RU and NEWT_SECRET_RU. Existing variables are unchanged.",
   "features": [
     "java_version",
     "pid_limit"
@@ -78,6 +78,36 @@
       "default_value": "",
       "user_viewable": false,
       "user_editable": true,
+      "rules": "nullable|string|max:256",
+      "field_type": "text"
+    },
+    {
+      "name": "Pangolin endpoint RU",
+      "description": "Optional Russian Pangolin site; leave all RU variables empty to disable. Use credentials separate from the primary site.",
+      "env_variable": "PANGOLIN_ENDPOINT_RU",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": "nullable|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Newt ID RU",
+      "description": "Optional Russian Pangolin site; leave all RU variables empty to disable. Use credentials separate from the primary site.",
+      "env_variable": "NEWT_ID_RU",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": "nullable|string|max:128",
+      "field_type": "text"
+    },
+    {
+      "name": "Newt secret RU",
+      "description": "Optional Russian Pangolin site; leave all RU variables empty to disable. Use credentials separate from the primary site.",
+      "env_variable": "NEWT_SECRET_RU",
+      "default_value": "",
+      "user_viewable": false,
+      "user_editable": false,
       "rules": "nullable|string|max:256",
       "field_type": "text"
     }
