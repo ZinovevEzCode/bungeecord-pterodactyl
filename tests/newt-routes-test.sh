@@ -42,6 +42,22 @@ snapshot
 newt_reconcile "$file"
 [[ ${#running[@]} == 0 ]]
 echo 'OK: independent start, unchanged neighbours, invalid snapshot, removal'
+(
+  NEWT_SECRET_RU=partial
+  export_newt_reservations
+  [[ $ANDLINE_NEWT_PL_RESERVED == 1 && $ANDLINE_NEWT_RU_RESERVED == 1 && $ANDLINE_NEWT_RU2_RESERVED == 0 ]]
+  snapshot 'pl https://new.example.org pl-id pl-secret' 'ru https://other.example.org ru-id ru-secret'
+  if newt_reconcile "$file"; then exit 1; fi
+  unset NEWT_ID NEWT_SECRET NEWT_SECRET_RU
+  export_newt_reservations
+  [[ $ANDLINE_NEWT_PL_RESERVED == 0 && $ANDLINE_NEWT_RU_RESERVED == 0 ]]
+  newt_reconcile "$file"
+  sleep 0.1
+  kill -0 "${pids[PL]}" "${pids[RU]}"
+  snapshot
+  newt_reconcile "$file"
+)
+echo 'OK: reserved and managed PL/RU'
 
 export ANDLINE_NEWT_STATE="$(mktemp -d)"
 watch_newt_routes "$file" &

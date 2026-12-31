@@ -23,6 +23,17 @@ clear_newt_regions() {
   unset PANGOLIN_ENDPOINT_RU2 NEWT_ID_RU2 NEWT_SECRET_RU2
 }
 
+# Bridge receives flags before the startup script clears the legacy variables.
+# A missing flag on older images means the slot must stay reserved.
+export_newt_reservations() {
+  export ANDLINE_NEWT_PL_RESERVED=0 ANDLINE_NEWT_RU_RESERVED=0 ANDLINE_NEWT_RU2_RESERVED=0
+  if [[ -n "${NEWT_ID:-}${NEWT_SECRET:-}" ]]; then export ANDLINE_NEWT_PL_RESERVED=1; fi
+  if [[ -n "${NEWT_ID_RU:-}${NEWT_SECRET_RU:-}" ]]; then export ANDLINE_NEWT_RU_RESERVED=1; fi
+  if [[ -n "${NEWT_ID_RU2:-}${NEWT_SECRET_RU2:-}${PANGOLIN_ENDPOINT_RU2:-}" ]]; then
+    export ANDLINE_NEWT_RU2_RESERVED=1
+  fi
+}
+
 start_newt_primary() {
   if [[ -z "${NEWT_ID:-}" || -z "${NEWT_SECRET:-}" || -z "${PANGOLIN_ENDPOINT:-}" ]]; then
     echo '[newt:primary] skipped (set NEWT_ID, NEWT_SECRET, PANGOLIN_ENDPOINT)'

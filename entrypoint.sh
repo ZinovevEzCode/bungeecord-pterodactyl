@@ -52,10 +52,7 @@ java -version
 # Only expose supervisor liveness and reserved slots to Bridge, never Egg credentials.
 ANDLINE_NEWT_STATE="$(mktemp -d /tmp/andline-routes.XXXXXXXX)" || ANDLINE_NEWT_STATE=''
 export ANDLINE_NEWT_STATE
-export ANDLINE_NEWT_RU2_RESERVED=0
-if [[ -n "${NEWT_ID_RU2:-}${NEWT_SECRET_RU2:-}${PANGOLIN_ENDPOINT_RU2:-}" ]]; then
-  export ANDLINE_NEWT_RU2_RESERVED=1
-fi
+export_newt_reservations
 watch_newt_routes /home/container/newt-routes.conf &
 export ANDLINE_NEWT_WATCH_PID=$!
 start_newt_tunnels
